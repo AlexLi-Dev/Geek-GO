@@ -9,16 +9,13 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-func Cors() gin.HandlerFunc {
-	//return cors.New(cors.Config{
-	//	AllowOrigins:     allowedOrigins,
-	//	AllowMethods:     []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
-	//	AllowHeaders:     []string{"Origin", "Content-Type", "Authorization"},
-	//	ExposeHeaders:    []string{"Content-Length"},
-	//	AllowCredentials: true,
-	//	MaxAge:           12 * time.Hour,
-	//})
+type MiddlewareCors struct{}
 
+func NewMiddlewareCors() *MiddlewareCors {
+	return &MiddlewareCors{}
+}
+
+func (mc *MiddlewareCors) Build() gin.HandlerFunc {
 	return cors.New(cors.Config{
 		AllowOriginFunc: func(origin string) bool {
 			// 开发环境：允许所有 localhost

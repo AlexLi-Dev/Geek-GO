@@ -1,0 +1,61 @@
+package dao
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/go-sql-driver/mysql"
+	"gorm.io/gorm"
+)
+
+var (
+	ErrDuplicateEmail = errors.New("邮箱已存在")
+	ErrUserNotFound   = gorm.ErrRecordNotFound
+)
+
+type UserDAO struct {
+	db *gorm.DB
+}
+
+func NewUserDAO(db *gorm.DB) *UserDAO {
+	return &UserDAO{
+		db: db,
+	}
+}
+
+func (u *UserDAO) Insert(ctx context.Context, user User) error {
+	now := time.Now().UnixMilli() //毫秒数
+	//更新ctime与utime的时间
+	user.Ctime = now
+	user.Utime = now
+	err := u.db.WithContext(ctx).Create(&user).Error //尽量使用这种带ctx上下文的
+	// 跟底层强耦合，要使用mysql数据库
+	if mysqlErr, ok := err.(*mysql.MySQLError); ok {
+		// 处理 MySQL 特定错误，比如唯一键冲突
+		const uniqueIndexErrNo uint16 = 1062
+		if mysqlErr.Number == uniqueIndexErrNo {
+			// 邮箱冲突
+			return ErrDuplicateEmail
+		}
+		return mysqlErr
+	}
+	return err
+}
+func (d *UserDAO) FindByEmail(ctx context.Context, email string) (User, error) {
+	var u User
+	err := d.db.WithContext(ctx).Where("email = ?", email).First(&u).Error
+	return u, err
+}
+
+// dao中的user是直接对数据库表的，有人叫entity、model、PO
+type User struct {
+	Id       int64  `gorm:"primaryKey;autoIncrement"`
+	Email    string `gorm:"type:varchar(255);uniqueIndex"`
+	Password string `gorm:"type:varchar(255)"`
+
+	// 创建时间，毫秒数
+	Ctime int64 `gorm:"comment:创建时间(毫秒)"`
+	// 更新时间，毫秒数
+	Utime int64 `gorm:"comment:更新时间(毫秒)"`
+}
