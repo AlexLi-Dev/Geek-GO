@@ -54,3 +54,13 @@ func (svc *UserService) Login(ctx context.Context, email string, password string
 	// 3. 返回用户
 	return u, err
 }
+
+func (svc *UserService) Edit(ctx context.Context, u domain.User) error {
+	// 构造要更新的数据
+	// 生日解析
+	return svc.repo.Update(ctx, u)
+}
+
+func (svc *UserService) FindById(ctx context.Context, userid int64) (domain.User, error) {
+	return svc.repo.FindById(ctx, userid)
+}

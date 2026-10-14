@@ -5,6 +5,9 @@ type User struct {
 	ID       int64
 	Email    string
 	Password string
+	Nickname string
+	Birthday string
+	AboutMe  string
 }
 
-//type Address struct{}
+// type Address struct{}

@@ -7,8 +7,6 @@ import (
 	"github.com/AlexLi-Dev/Go_Basics/webook/internal/repository/dao"
 	"github.com/AlexLi-Dev/Go_Basics/webook/internal/service"
 	"github.com/AlexLi-Dev/Go_Basics/webook/internal/web"
-	"github.com/gin-contrib/sessions"
-	"github.com/gin-contrib/sessions/cookie"
 	"github.com/gin-gonic/gin"
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
@@ -37,13 +35,34 @@ func initWeb() *gin.Engine {
 	mdcors := middleware.NewMiddlewareCors()
 	server.Use(mdcors.Build())
 	//session绘画
-	store := cookie.NewStore([]byte("secret"))
-	server.Use(sessions.Sessions("mysession", store))
-	mddlesession := middleware.NewLoginMiddlewareBuilder().
+
+	// 测试使用的
+	//store := cookie.NewStore([]byte("PdfmDdY3oI6CrXno8AcpEvoE3Lej0edDlqEh2GSc6QwKhxZqWdM9CsnvSS6qmrme"),
+	//	[]byte("cHsREqGDJy9Vs4DOb4QvQv1UhTSe1GblDvpqNoHKx5pA3rcjI0YDWZfWnbNoA4eS")) // 找个生成64位的网站，直接生成
+
+	//使用redis做session
+	//store, err := redis.NewStore(16, "tcp", "127.0.0.1:16379", "", "",
+	//	[]byte("OZxaVdAi3yP0sRLbtMoWOONXf43XddQp"),
+	//	[]byte("7KuIxLnw61StS69YbJ1qtVuXcfwOXCVl"))
+	//
+	//if err != nil {
+	//	panic(err)
+	//}
+
+	//server.Use(sessions.Sessions("mysession", store))
+	//mddlesession := middleware.NewLoginMiddlewareBuilder().
+	//	WhiteListURLPATH("/users/login").
+	//	WhiteListURLPATH("/users/signup").
+	//	Build()
+	//server.Use(mddlesession)
+
+	// jwt的验证
+	mddlejwtlogin := middleware.NewLoginJWTMiddlewareBuilder().
 		WhiteListURLPATH("/users/login").
 		WhiteListURLPATH("/users/signup").
 		Build()
-	server.Use(mddlesession)
+	server.Use(mddlejwtlogin)
+
 	return server
 }
 

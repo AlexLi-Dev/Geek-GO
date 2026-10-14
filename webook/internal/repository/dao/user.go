@@ -50,12 +50,42 @@ func (d *UserDAO) FindByEmail(ctx context.Context, email string) (User, error) {
 
 // dao中的user是直接对数据库表的，有人叫entity、model、PO
 type User struct {
-	Id       int64  `gorm:"primaryKey;autoIncrement"`
-	Email    string `gorm:"type:varchar(255);uniqueIndex"`
-	Password string `gorm:"type:varchar(255)"`
+        Id       int64      `gorm:"primaryKey;autoIncrement"`
+        Email    string     `gorm:"type:varchar(255);uniqueIndex"`
+        Password string     `gorm:"type:varchar(255)"`
+        Nickname string     `json:"nickname"`
+        Birthday *time.Time `json:"birthday"`
+        AboutMe  string     `json:"about_me"`
 
 	// 创建时间，毫秒数
 	Ctime int64 `gorm:"comment:创建时间(毫秒)"`
 	// 更新时间，毫秒数
 	Utime int64 `gorm:"comment:更新时间(毫秒)"`
+}
+
+//type UserInfo struct {
+//	Id       int64  `json:"id"`
+//	Email    string `json:"email"`
+//	Nickname string `json:"nickname"`
+//	Birthday string `json:"birthday"`
+//	AboutMe  string `json:"about_me"`
+//}
+
+func (d *UserDAO) Update(ctx context.Context, u User) error {
+	// 用 Updates + map，只更新非零字段
+	return d.db.WithContext(ctx).
+		Model(&User{}).
+		Where("id = ?", u.Id).
+		Updates(map[string]interface{}{
+			"nickname": u.Nickname,
+			"birthday": u.Birthday,
+			"about_me": u.AboutMe,
+			"utime":    time.Now().UnixMilli(),
+		}).Error
+}
+
+func (d *UserDAO) FindByID(ctx context.Context, userid int64) (User, error) {
+	var u User
+	err := d.db.WithContext(ctx).Where("id = ?", userid).First(&u).Error
+	return u, err
 }
