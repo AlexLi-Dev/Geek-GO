@@ -7,8 +7,8 @@ import (
 	"regexp"
 	"time"
 
-	"github.com/AlexLi-Dev/Go_Basics/webook/internal/domain"
-	"github.com/AlexLi-Dev/Go_Basics/webook/internal/service"
+	"github.com/AlexLi-Dev/webook/internal/domain"
+	"github.com/AlexLi-Dev/webook/internal/service"
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
@@ -166,7 +166,8 @@ func (u *UserHandler) LoginJWT(c *gin.Context) {
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(1 * time.Minute)),
 		},
-		Uid: user.ID,
+		Uid:       user.ID,
+		UserAgent: c.Request.UserAgent(),
 	}
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 	//JWT 的签名和内容绑死，改了内容就必须重新签名，不能只改 exp 字段。
@@ -176,9 +177,16 @@ func (u *UserHandler) LoginJWT(c *gin.Context) {
 		return
 	}
 	c.Header("Authorization", "Bearer "+tokenStr)
+	person := struct {
+		Email    string
+		Nickname string
+	}{
+		Email:    user.Email,
+		Nickname: user.Nickname,
+	}
 	//登陆成功
 	c.JSON(http.StatusOK, gin.H{
-		"user":    user,
+		"user":    person,
 		"message": "登陆成功",
 	})
 	return
@@ -289,4 +297,7 @@ type UserClaims struct {
 	//声明自己要放入的信息
 	Uid int64
 	//自己可以随便加，但是不要放敏感数据
+
+	//浏览器标识，用作安全类检查
+	UserAgent string
 }

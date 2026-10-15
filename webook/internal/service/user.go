@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 
-	"github.com/AlexLi-Dev/Go_Basics/webook/internal/domain"
-	"github.com/AlexLi-Dev/Go_Basics/webook/internal/repository"
+	"github.com/AlexLi-Dev/webook/internal/domain"
+	"github.com/AlexLi-Dev/webook/internal/repository"
 	"golang.org/x/crypto/bcrypt"
 )
 

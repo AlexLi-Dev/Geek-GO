@@ -1,0 +1,22 @@
+-- sliding_window.lua
+-- KEYS[1]: 限流 key
+-- ARGV[1]: 窗口大小（毫秒）
+-- ARGV[2]: 最大请求数
+-- ARGV[3]: 当前时间戳（毫秒）
+-- ARGV[4]: 唯一值（UUID 或 timestamp+rand）
+
+-- 1. 删除窗口外的旧请求
+redis.call('ZREMRANGEBYSCORE', KEYS[1], 0, ARGV[1])
+
+-- 2. 当前窗口内请求数
+local current = redis.call('ZCARD', KEYS[1])
+
+if current >= tonumber(ARGV[2]) then
+    return 0
+end
+
+-- 3. 记录本次请求
+redis.call('ZADD', KEYS[1], ARGV[3], ARGV[4])
+redis.call('EXPIRE', KEYS[1], 60)
+
+return 1

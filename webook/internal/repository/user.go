@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/AlexLi-Dev/Go_Basics/webook/internal/domain"
-	"github.com/AlexLi-Dev/Go_Basics/webook/internal/repository/dao"
+	"github.com/AlexLi-Dev/webook/internal/domain"
+	"github.com/AlexLi-Dev/webook/internal/repository/dao"
 	"gorm.io/gorm"
 )
 

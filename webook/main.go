@@ -2,11 +2,15 @@
 package main
 
 import (
-	"github.com/AlexLi-Dev/Go_Basics/webook/internal/middleware"
-	"github.com/AlexLi-Dev/Go_Basics/webook/internal/repository"
-	"github.com/AlexLi-Dev/Go_Basics/webook/internal/repository/dao"
-	"github.com/AlexLi-Dev/Go_Basics/webook/internal/service"
-	"github.com/AlexLi-Dev/Go_Basics/webook/internal/web"
+	"time"
+
+	"github.com/AlexLi-Dev/webook/config"
+	"github.com/AlexLi-Dev/webook/internal/middleware"
+	"github.com/AlexLi-Dev/webook/internal/repository"
+	"github.com/AlexLi-Dev/webook/internal/repository/dao"
+	"github.com/AlexLi-Dev/webook/internal/service"
+	"github.com/AlexLi-Dev/webook/internal/web"
+	"github.com/AlexLi-Dev/webook/pkg/ginx/middlewares/sliding_window"
 	"github.com/gin-gonic/gin"
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
@@ -31,10 +35,9 @@ func initUser(server *gin.Engine, db *gorm.DB) {
 
 func initWeb() *gin.Engine {
 	server := gin.Default()
-	//cors
+	////cors
 	mdcors := middleware.NewMiddlewareCors()
 	server.Use(mdcors.Build())
-	//session绘画
 
 	// 测试使用的
 	//store := cookie.NewStore([]byte("PdfmDdY3oI6CrXno8AcpEvoE3Lej0edDlqEh2GSc6QwKhxZqWdM9CsnvSS6qmrme"),
@@ -63,11 +66,15 @@ func initWeb() *gin.Engine {
 		Build()
 	server.Use(mddlejwtlogin)
 
+	// gin增强redis分布式滑动窗口限流器
+	limiter := sliding_window.NewRedisSlidingWindow(config.Config.Rsc.Addr)
+	server.Use(limiter.SlidingWindowLimit(20*time.Second, 10))
+
 	return server
 }
 
 func initDB() *gorm.DB {
-	dsn := "webook:123456@tcp(127.0.0.1:13306)/webook?charset=utf8mb4&parseTime=True&loc=Local"
+	dsn := config.Config.DB.DSN
 	db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{
 		//DryRun: true,
 	})
