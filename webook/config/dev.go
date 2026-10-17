@@ -10,4 +10,8 @@ var Config = config{
 	Rsc: RedisConfig{
 		Addr: "127.0.0.1:31679",
 	},
+	SMSConfig: SMSemailConfig{
+		FromEmail: "2119084416@qq.com",
+		AuthCode:  "wfegtvaccjykciig",
+	},
 }

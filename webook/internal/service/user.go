@@ -37,6 +37,7 @@ func (svc *UserService) SignUp(ctx context.Context, u domain.User) error {
 func (svc *UserService) Login(ctx context.Context, email string, password string) (domain.User, error) {
 	// 1. 查用户
 	u, err := svc.repo.FindByEmail(ctx, email)
+
 	if err != nil {
 		// 用户不存在，返回统一错误
 		if errors.Is(err, repository.ErrUserNotFound) {
@@ -65,8 +66,7 @@ func (svc *UserService) FindById(ctx context.Context, userid int64) (domain.User
 }
 
 func (svc *UserService) Profile(ctx context.Context, userid int64) (domain.User, error) {
-	u, err := svc.repo.FindById(ctx, userid)
-
+	//u, err := svc.repo.FindById(ctx, userid)
 
 	return svc.repo.FindById(ctx, userid)
 

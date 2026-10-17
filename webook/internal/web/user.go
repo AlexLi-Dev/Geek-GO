@@ -21,15 +21,17 @@ type UserHandler struct {
 	emailExp    *regexp.Regexp
 	passwordExp *regexp.Regexp
 	svc         *service.UserService
+	smssvc      *service.CodeService
 }
 
-func NewUserHandler(svc *service.UserService) *UserHandler {
+func NewUserHandler(svc *service.UserService, smssvc *service.CodeService) *UserHandler {
 	emailexp := regexp.MustCompile(`^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$`)
 	passwdexp := regexp.MustCompile(`^.{6,20}$`)
 	return &UserHandler{
 		emailExp:    emailexp,
 		passwordExp: passwdexp,
 		svc:         svc,
+		smssvc:      smssvc,
 	}
 }
 
@@ -66,16 +68,22 @@ func (u *UserHandler) SignUp(c *gin.Context) {
 	}
 
 	//数据库操作
-	err := u.svc.SignUp(c, domain.User{Email: req.Email, Password: req.Password})
-	if errors.Is(err, service.ErrUserDuplicateEmail) {
-		c.AbortWithStatusJSON(http.StatusConflict, gin.H{"error": err.Error()})
-		return
-	}
-	if err != nil {
-		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "注册失败: " + err.Error()})
-		return
-	}
+	//err := u.svc.SignUp(c, domain.User{Email: req.Email, Password: req.Password})
+	//if errors.Is(err, service.ErrUserDuplicateEmail) {
+	//	c.AbortWithStatusJSON(http.StatusConflict, gin.H{"error": err.Error()})
+	//	return
+	//}
+	//if err != nil {
+	//	c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "注册失败: " + err.Error()})
+	//	return
+	//}
 
+	//"3390013662@qq.com"
+	err := u.smssvc.Send(c, "youyou", "login", "840595660@qq.com")
+	if err != nil {
+		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": errors.New("验证码发送失败").Error()})
+		return
+	}
 	c.JSON(http.StatusOK, gin.H{
 		"success": "注册成功",
 		"user":    req,

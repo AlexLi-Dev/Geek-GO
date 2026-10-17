@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+<body style="margin: 0; padding: 0; background-color: #030305; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;">
+    <!-- 收件箱预览文字 -->
+    <div style="display: none; max-height: 0; overflow: hidden;">
+        亦芳天地科技：您的专属安全验证码。
+    </div>
+
+    <!-- 外层深空背景 (极细的CSS网格矩阵暗纹) -->
+    <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #030305; background-image: linear-gradient(#0a0a0f 1px, transparent 1px), linear-gradient(90deg, #0a0a0f 1px, transparent 1px); background-size: 40px 40px; padding: 60px 0;">
+        <tr>
+            <td align="center">
+
+                <table width="540" cellpadding="0" cellspacing="0" style="max-width: 540px; width: 100%; border-collapse: collapse;">
+                    <tr>
+                        <td align="center">
+
+                            <!-- 顶部品牌区 -->
+                            <div style="margin-bottom: 40px; text-align: center;">
+                                <span style="display: inline-block; color: #ffffff; font-size: 22px; font-weight: 300; letter-spacing: 10px; text-transform: uppercase; margin-bottom: 8px;">
+                                    亦芳天地
+                                </span>
+                                <div style="color: #4a5568; font-size: 10px; letter-spacing: 4px; font-family: monospace; margin-bottom: 20px;">
+                                    YIFANG TECHNOLOGY
+                                </div>
+
+                                <!-- 【英文 Slogan】放在顶部，定下极客与宏大的基调 -->
+                                <div style="color: #63b3ed; font-size: 11px; letter-spacing: 4px; font-family: 'Courier New', Courier, monospace; opacity: 0.8;">
+                                    CURIOUS. CONNECTED. CREATIVE.
+                                </div>
+                            </div>
+
+                            <!-- 主卡片 -->
+                            <div style="width: 100%; background: #08080a; border-radius: 2px; border: 1px solid #1a1a24; box-shadow: 0 30px 60px -15px rgba(0,0,0,0.9), inset 0 1px 0 rgba(255,255,255,0.05); overflow: hidden; position: relative;">
+
+                                <!-- 顶部能量光束 -->
+                                <div style="height: 2px; width: 100%; background: linear-gradient(90deg, rgba(255,255,255,0) 0%, #6b46c1 25%, #3182ce 50%, #00f2fe 75%, rgba(255,255,255,0) 100%);"></div>
+
+                                <div style="padding: 50px 40px;">
+
+                                    <!-- 状态标签 -->
+                                    <div style="text-align: center; margin-bottom: 40px;">
+                                        <div style="display: inline-block; background-color: rgba(49, 130, 206, 0.1); border: 1px solid rgba(49, 130, 206, 0.3); border-radius: 50px; padding: 6px 16px; box-shadow: 0 0 15px rgba(49, 130, 206, 0.2);">
+                                            <span style="color: #63b3ed; font-size: 11px; letter-spacing: 2px; font-weight: 600;">SECURE AUTHENTICATION</span>
+                                        </div>
+                                    </div>
+
+                                    <p style="margin: 0 0 12px 0; color: #a0aec0; font-size: 15px; text-align: center; line-height: 1.6; font-weight: 300;">
+                                        尊敬的 <strong style="color: #ffffff; font-weight: 500;">{{.Name}}</strong>：
+                                    </p>
+                                    <p style="margin: 0 0 40px 0; color: #718096; font-size: 13px; text-align: center; line-height: 1.8;">
+                                        系统检测到您正在 <strong style="color: #cbd5e0;">九九咪</strong> 尝试进行高权限操作。<br>
+                                        为了探索更有趣的世界，请输入以下验证指令：
+                                    </p>
+
+                                    <!-- 星环验证码阵列 -->
+                                    <div style="position: relative; text-align: center; margin: 0 auto 50px auto; width: 260px; height: 100px;">
+
+                                        <!-- 外部光环 -->
+                                        <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 240px; height: 80px; border: 1px solid rgba(66, 153, 225, 0.2); border-radius: 40px;"></div>
+
+                                        <!-- 内部光线折射圈 -->
+                                        <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 260px; height: 100px; border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 50px; box-shadow: 0 0 30px rgba(66, 153, 225, 0.1);"></div>
+
+                                        <!-- 验证码文本 -->
+                                        <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-family: 'Courier New', Courier, monospace; font-size: 44px; font-weight: 700; color: #ffffff; letter-spacing: 15px; text-shadow: 0 0 15px rgba(255,255,255,0.6), 0 0 30px rgba(66,153,225,0.4); padding-left: 15px;">
+                                            {{.Code}}
+                                        </div>
+                                    </div>
+
+                                    <p style="margin: 0 0 40px 0; color: #e53e3e; font-size: 12px; text-align: center; letter-spacing: 1px;">
+                                        指令将在 <strong>{{.Expire}} 分钟</strong> 后失效
+                                    </p>
+
+                                    <div style="width: 100%; height: 1px; background: linear-gradient(90deg, transparent, #2d3748, transparent); margin-bottom: 30px;"></div>
+
+                                    <p style="margin: 0 0 20px 0; color: #4a5568; font-size: 12px; text-align: center; line-height: 1.6;">
+                                        如果您未发起此请求，请忽略本邮件。<br>亦芳天地安全中心将全天候保护您的账户。
+                                    </p>
+
+                                    <!-- 【中文 Slogan】作为卡片底部的格言注脚 -->
+                                    <div style="text-align: center; margin-top: 30px;">
+                                        <div style="color: #a0aec0; font-size: 11px; letter-spacing: 5px; margin-bottom: 6px; font-weight: 300;">
+                                            探索无尽奇遇
+                                        </div>
+                                        <div style="color: #3182ce; font-size: 11px; letter-spacing: 3px; font-weight: 300;">
+                                            遇见世界的不可思议
+                                        </div>
+                                    </div>
+
+                                </div>
+                            </div>
+
+                            <!-- 底部信息 -->
+                            <div style="margin-top: 30px; text-align: center;">
+                                <p style="margin: 0; color: #2d3748; font-size: 10px; letter-spacing: 2px;">
+                                    © 2026 YIFANG TECHNOLOGY. ALL RIGHTS RESERVED.
+                                </p>
+                            </div>
+
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+</body>
+</html>

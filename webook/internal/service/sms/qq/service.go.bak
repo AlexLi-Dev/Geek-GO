@@ -1,0 +1,104 @@
+package qq
+
+import (
+	"bytes"
+	"context"
+	"crypto/tls"
+	"fmt"
+	"html/template"
+	"net/smtp"
+
+	"github.com/jordan-wright/email"
+)
+
+/*
+fromEmail :"2119084416@qq.com",
+authCode : "wfegtvaccjykciig",
+toEmail : "2891531498@qq.com",
+userName := "谢女士",// ← 从数据库或请求里拿
+code := "6666",// ← 动态生成
+expire := 3
+*/
+type EmailService struct {
+	AppID       string
+	fromEmail   string
+	authCode    string
+	emailclient *email.Email
+	templates   map[string]*template.Template
+}
+
+func NewEmailService(AppId string, fromEmail string, authCode string) (*EmailService, error) {
+	tplMap := map[string]string{
+		"10001": "templates/login.html",
+	}
+
+	templates := make(map[string]*template.Template)
+	for id, path := range tplMap {
+		tmpl, err := template.ParseFiles(path)
+		if err != nil {
+			return nil, fmt.Errorf("解析模板 %s 失败: %w", path, err)
+		}
+		templates[id] = tmpl
+	}
+	emailclient := email.NewEmail()
+
+	return &EmailService{
+		AppID:       AppId,
+		fromEmail:   fromEmail,
+		authCode:    authCode,
+		emailclient: emailclient,
+		templates:   templates,
+	}, nil
+}
+
+// args 顺序: [userName, code, expire]
+func (s *EmailService) Send(ctx context.Context, tplId string, args []string, numbers ...string) error {
+	// 1. 默认模板
+	if tplId == "" {
+		tplId = "10001"
+	}
+
+	// 2. 从缓存取模板（不再 ParseFiles）
+	tmpl, ok := s.templates[tplId]
+	if !ok {
+		return fmt.Errorf("模板不存在: %s", tplId)
+	}
+
+	// 3. args 校验 + 转 map
+	if len(args) < 3 {
+		return fmt.Errorf("args 参数不足，需要 3 个: userName, code, expire")
+	}
+	argMap := map[string]string{
+		"userName": args[0],
+		"code":     args[1],
+		"expire":   args[2],
+	}
+
+	// 4. 渲染
+	data := map[string]interface{}{
+		"Name":   argMap["userName"],
+		"Code":   argMap["code"],
+		"Expire": argMap["expire"],
+	}
+	var buf bytes.Buffer
+	if err := tmpl.Execute(&buf, data); err != nil {
+		return fmt.Errorf("渲染模板失败: %w", err)
+	}
+
+	// 5. 发送
+	auth := smtp.PlainAuth("", s.fromEmail, s.authCode, "smtp.qq.com")
+	for _, toEmail := range numbers {
+		em := s.emailclient
+		em.From = s.fromEmail
+		em.To = []string{toEmail}
+		em.Subject = "您的验证码"
+		em.Text = []byte(fmt.Sprintf("您好，%s！您的验证码是：%s，%s 分钟内有效。",
+			argMap["userName"], argMap["code"], argMap["expire"]))
+		em.HTML = buf.Bytes()
+
+		if err := em.SendWithTLS("smtp.qq.com:465", auth, &tls.Config{ServerName: "smtp.qq.com"}); err != nil {
+			return fmt.Errorf("发送到 %s 失败: %w", toEmail, err)
+		}
+	}
+	return nil
+}

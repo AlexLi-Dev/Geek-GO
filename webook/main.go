@@ -7,11 +7,14 @@ import (
 	"github.com/AlexLi-Dev/webook/config"
 	"github.com/AlexLi-Dev/webook/internal/middleware"
 	"github.com/AlexLi-Dev/webook/internal/repository"
+	"github.com/AlexLi-Dev/webook/internal/repository/cache"
 	"github.com/AlexLi-Dev/webook/internal/repository/dao"
 	"github.com/AlexLi-Dev/webook/internal/service"
+	"github.com/AlexLi-Dev/webook/internal/service/sms/qq"
 	"github.com/AlexLi-Dev/webook/internal/web"
 	"github.com/AlexLi-Dev/webook/pkg/ginx/middlewares/sliding_window"
 	"github.com/gin-gonic/gin"
+	"github.com/redis/go-redis/v9"
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
 )
@@ -27,9 +30,28 @@ func main() {
 
 func initUser(server *gin.Engine, db *gorm.DB) {
 	userdao := dao.NewUserDAO(db)
-	repo := repository.NewUserRepository(userdao)
+
+	redisclient := redis.NewClient(&redis.Options{
+		Addr: config.Config.Rsc.Addr,
+	})
+
+	usercache := cache.NewUserCache(redisclient)
+
+	repo := repository.NewUserRepository(userdao, usercache)
 	svc := service.NewUserService(repo)
-	us := web.NewUserHandler(svc)
+
+	codecache := cache.NewCodeCache(redisclient)
+	coderepo := repository.NewCodeRepository(codecache)
+
+	/*
+		fromEmail :"2119084416@qq.com",
+		authCode : "wfegtvaccjykciig",
+	*/
+	emailnotify := qq.NewEmailService("2119084416@qq.com", "wfegtvaccjykciig")
+
+	nsvc := service.NewCodeService(coderepo, emailnotify)
+
+	us := web.NewUserHandler(svc, nsvc)
 	us.RegisterRoutes(server)
 }
 
