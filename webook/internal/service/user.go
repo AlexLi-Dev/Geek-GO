@@ -31,7 +31,6 @@ func (svc *UserService) SignUp(ctx context.Context, u domain.User) error {
 	}
 	u.Password = string(hashed) //  []byte → string
 
-	// 存数据
 	return svc.repo.Create(ctx, u)
 }
 
@@ -63,4 +62,12 @@ func (svc *UserService) Edit(ctx context.Context, u domain.User) error {
 
 func (svc *UserService) FindById(ctx context.Context, userid int64) (domain.User, error) {
 	return svc.repo.FindById(ctx, userid)
+}
+
+func (svc *UserService) Profile(ctx context.Context, userid int64) (domain.User, error) {
+	u, err := svc.repo.FindById(ctx, userid)
+
+
+	return svc.repo.FindById(ctx, userid)
+
 }

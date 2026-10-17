@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/AlexLi-Dev/webook/internal/domain"
+	"github.com/AlexLi-Dev/webook/internal/repository/cache"
 	"github.com/AlexLi-Dev/webook/internal/repository/dao"
 	"gorm.io/gorm"
 )
@@ -15,16 +16,22 @@ var ErrUserDuplicateEmail = dao.ErrDuplicateEmail
 var ErrUserNotFound = dao.ErrUserNotFound
 
 type UserRepository struct {
-	dao *dao.UserDAO
+	dao   *dao.UserDAO
+	cache *cache.UserCache
 }
 
-func NewUserRepository(dao *dao.UserDAO) *UserRepository {
+func NewUserRepository(dao *dao.UserDAO, userCache *cache.UserCache) *UserRepository {
 	return &UserRepository{
-		dao: dao,
+		dao:   dao,
+		cache: userCache,
 	}
 }
 
 func (r *UserRepository) Create(ctx context.Context, u domain.User) error {
+	/*
+		如果流量非常大了之后，可以在这里做缓存
+			做一个userid：user的缓存，一个user-email:user缓存，用户一登陆，就可以命中缓存
+	*/
 	// 在这一层中，就只有创建的概念了
 	fmt.Println("repo:", u)
 	return r.dao.Insert(ctx, dao.User{
@@ -56,6 +63,52 @@ func (r *UserRepository) FindById(ctx context.Context, userid int64) (domain.Use
 		Birthday: t,
 		AboutMe:  user.AboutMe,
 	}, nil
+
+}
+
+func (r *UserRepository) FindByIdv2(ctx context.Context, userid int64) (domain.User, error) {
+	u, err := r.cache.Get(ctx, userid)
+	if err == nil {
+		return u, nil
+	}
+
+	//if err == cache.ErrKeyNotExist {
+	//	// 数据库里面查
+	// 缓存出错（不是 key 不存在），可以选择记日志后继续查库，或直接返回错误
+	// 这里按继续查库处理，但建议至少打日志
+	//}
+
+	ue, err := r.dao.FindByID(ctx, userid)
+	if err != nil {
+		return domain.User{}, err
+	}
+	u = domain.User{ID: ue.Id}
+
+	// 设置缓存这一个也可以搞成go并发
+	err = r.cache.Set(ctx, u)
+	if err != nil {
+		//这里应该怎么办？
+		// 这里可以增加一个监控指标，或者打个日志
+	}
+	return u, err
+
+	/*
+			// 这里怎么办？err=io.EOF
+			//要不要去数据库加载（情况：redis蹦了，穿透、击穿、雪崩等情况，可以做得非常高级）
+			// 有可能 io.EOF 是偶发现象，
+
+			选加载 》〉》 做好兜底，万一redis真的崩了，你要保护好你的数据库
+		  		我选择加载，那就做好数据库限流
+					这个限流的话，建议开发基于内存做一个（因为redis已经崩了，基于本地做一个也没太大问题）
+						数据库的限流，DBA可以在代理层做，但是一般DBA不会干这个事情
+
+			选不加载 〉》〉 用户体验差一点 》〉》
+
+	*/
+
+	// 缓存里面有数据
+	//缓存里面没有数据
+	//缓存出错了，你也不知道有没有数据
 
 }
 
