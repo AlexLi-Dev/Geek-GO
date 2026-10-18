@@ -43,6 +43,7 @@ func NewCodeCache(client redis.Cmdable) *CodeCache {
 func (c *CodeCache) Verify(ctx context.Context, biz string, phone string, expectedCode string) (bool, error) {
 	// 1. 执行 Lua 脚本
 	res, err := c.client.Eval(ctx, luaVerifyCode, []string{c.key(biz, phone)}, expectedCode).Int()
+	fmt.Println(res, err)
 	if err != nil {
 		return false, err // 系统级错误（比如网络故障）
 	}

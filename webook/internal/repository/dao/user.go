@@ -2,6 +2,7 @@ package dao
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"time"
 
@@ -50,12 +51,13 @@ func (d *UserDAO) FindByEmail(ctx context.Context, email string) (User, error) {
 
 // dao中的user是直接对数据库表的，有人叫entity、model、PO
 type User struct {
-        Id       int64      `gorm:"primaryKey;autoIncrement"`
-        Email    string     `gorm:"type:varchar(255);uniqueIndex"`
-        Password string     `gorm:"type:varchar(255)"`
-        Nickname string     `json:"nickname"`
-        Birthday *time.Time `json:"birthday"`
-        AboutMe  string     `json:"about_me"`
+	Id       int64          `gorm:"primaryKey;autoIncrement"`
+	Email    sql.NullString `gorm:"type:varchar(255);uniqueIndex"`
+	Password string         `gorm:"type:varchar(255)"`
+	Nickname string         `json:"nickname"`
+	Birthday *time.Time     `json:"birthday"`
+	AboutMe  string         `json:"about_me"`
+	Phone    sql.NullString `json:"phone"` //唯一索引允许有多个 NULL（空值），但是不能有多个相同的具体值
 
 	// 创建时间，毫秒数
 	Ctime int64 `gorm:"comment:创建时间(毫秒)"`

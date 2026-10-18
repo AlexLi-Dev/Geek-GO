@@ -36,22 +36,19 @@ func initUser(server *gin.Engine, db *gorm.DB) {
 	})
 
 	usercache := cache.NewUserCache(redisclient)
-
 	repo := repository.NewUserRepository(userdao, usercache)
 	svc := service.NewUserService(repo)
-
 	codecache := cache.NewCodeCache(redisclient)
 	coderepo := repository.NewCodeRepository(codecache)
-
 	/*
 		fromEmail :"2119084416@qq.com",
 		authCode : "wfegtvaccjykciig",
 	*/
 	emailnotify := qq.NewEmailService("2119084416@qq.com", "wfegtvaccjykciig")
+	smssvc := service.NewCodeService(coderepo, emailnotify)
 
-	nsvc := service.NewCodeService(coderepo, emailnotify)
+	us := web.NewUserHandler(svc, smssvc)
 
-	us := web.NewUserHandler(svc, nsvc)
 	us.RegisterRoutes(server)
 }
 
@@ -85,6 +82,8 @@ func initWeb() *gin.Engine {
 	mddlejwtlogin := middleware.NewLoginJWTMiddlewareBuilder().
 		WhiteListURLPATH("/users/login").
 		WhiteListURLPATH("/users/signup").
+		WhiteListURLPATH("/users/login_sms/code/send").
+		WhiteListURLPATH("/users/login_sms").
 		Build()
 	server.Use(mddlejwtlogin)
 

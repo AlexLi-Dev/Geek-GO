@@ -3,11 +3,14 @@ package web
 
 import (
 	"errors"
+	"log"
 	"net/http"
 	"regexp"
 	"time"
 
+	"github.com/AlexLi-Dev/webook/internal/Response"
 	"github.com/AlexLi-Dev/webook/internal/domain"
+	"github.com/AlexLi-Dev/webook/internal/repository/cache"
 	"github.com/AlexLi-Dev/webook/internal/service"
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
@@ -68,22 +71,22 @@ func (u *UserHandler) SignUp(c *gin.Context) {
 	}
 
 	//数据库操作
-	//err := u.svc.SignUp(c, domain.User{Email: req.Email, Password: req.Password})
-	//if errors.Is(err, service.ErrUserDuplicateEmail) {
-	//	c.AbortWithStatusJSON(http.StatusConflict, gin.H{"error": err.Error()})
-	//	return
-	//}
-	//if err != nil {
-	//	c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "注册失败: " + err.Error()})
-	//	return
-	//}
-
-	//"3390013662@qq.com"
-	err := u.smssvc.Send(c, "youyou", "login", "840595660@qq.com")
-	if err != nil {
-		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": errors.New("验证码发送失败").Error()})
+	err := u.svc.SignUp(c, domain.User{Email: req.Email, Password: req.Password})
+	if errors.Is(err, service.ErrUserDuplicateEmail) {
+		c.AbortWithStatusJSON(http.StatusConflict, gin.H{"error": err.Error()})
 		return
 	}
+	if err != nil {
+		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "注册失败: " + err.Error()})
+		return
+	}
+
+	//"3390013662@qq.com"
+	//err := u.smssvc.Send(c, "youyou", "login", "840595660@qq.com")
+	//if err != nil {
+	//	c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": errors.New("验证码发送失败").Error()})
+	//	return
+	//}
 	c.JSON(http.StatusOK, gin.H{
 		"success": "注册成功",
 		"user":    req,
@@ -170,21 +173,10 @@ func (u *UserHandler) LoginJWT(c *gin.Context) {
 	//sess.Save()
 
 	//生成一个jwt token
-	claims := UserClaims{
-		RegisteredClaims: jwt.RegisteredClaims{
-			ExpiresAt: jwt.NewNumericDate(time.Now().Add(1 * time.Minute)),
-		},
-		Uid:       user.ID,
-		UserAgent: c.Request.UserAgent(),
-	}
-	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
-	//JWT 的签名和内容绑死，改了内容就必须重新签名，不能只改 exp 字段。
-	tokenStr, err := token.SignedString([]byte("OZxaVdAi3yP0sRLbtMoWOONXf43XddQp"))
-	if err != nil {
-		c.String(http.StatusInternalServerError, "系统错误")
+	if err := u.SetJWTToken(c, user.ID); err != nil {
+		c.JSON(http.StatusOK, gin.H{"error": "系统错误"})
 		return
 	}
-	c.Header("Authorization", "Bearer "+tokenStr)
 	person := struct {
 		Email    string
 		Nickname string
@@ -199,6 +191,25 @@ func (u *UserHandler) LoginJWT(c *gin.Context) {
 	})
 	return
 
+}
+
+func (u *UserHandler) SetJWTToken(c *gin.Context, userid int64) error {
+	claims := UserClaims{
+		RegisteredClaims: jwt.RegisteredClaims{
+			ExpiresAt: jwt.NewNumericDate(time.Now().Add(1 * time.Minute)),
+		},
+		Uid:       userid,
+		UserAgent: c.Request.UserAgent(),
+	}
+	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
+	//JWT 的签名和内容绑死，改了内容就必须重新签名，不能只改 exp 字段。
+	tokenStr, err := token.SignedString([]byte("OZxaVdAi3yP0sRLbtMoWOONXf43XddQp"))
+	if err != nil {
+		return err
+	}
+	c.Header("x-jwt-token", tokenStr)
+	c.Header("Authorization", "Bearer "+tokenStr)
+	return err
 }
 
 func (u *UserHandler) Logout(c *gin.Context) {
@@ -291,6 +302,100 @@ func (u *UserHandler) Profile(c *gin.Context) {
 	})
 }
 
+func (u *UserHandler) SendLoginSMSCode(c *gin.Context) {
+	const biz = "login"
+	type Req struct {
+		Phone string `json:"phone"`
+	}
+	var req Req
+	if c.ShouldBindBodyWithJSON(&req) != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{
+			"error": "系统错误",
+		})
+		return
+	}
+
+	username := req.Phone
+	phone := req.Phone
+	err := u.smssvc.Send(c, username, biz, phone)
+	if err != nil {
+		switch {
+		case errors.Is(err, cache.ErrCodeSendTooMany):
+			// 如果触发了频率限制
+			Response.Fail(c, &Response.Error{
+				Code: http.StatusTooManyRequests, // 或者用你项目里定义的具体业务错误码
+				Msg:  "发送太频繁，请稍后再试",
+			})
+		case errors.Is(err, cache.ErrCodeExpired):
+			// 验证码已过期
+			Response.Fail(c, &Response.Error{
+				Code: http.StatusBadRequest,
+				Msg:  "验证码已过期",
+			})
+		default:
+			// 其他未识别的系统错误
+			Response.Fail(c, &Response.Error{
+				Code: http.StatusInternalServerError,
+				Msg:  "发送失败，请稍后重试",
+			})
+		}
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "验证码已发送"})
+	return
+}
+
+func (u *UserHandler) LoginSMS(c *gin.Context) {
+	type Req struct {
+		Phone string `json:"phone"`
+		Code  string `json:"code"`
+	}
+	var req Req
+	if err := c.ShouldBindBodyWithJSON(&req); err != nil {
+		Response.Fail(c, &Response.Error{Code: 2111111, Msg: "解析不成功"})
+		return
+	}
+	ok, err := u.smssvc.Verify(c, "login", req.Phone, req.Code)
+	if err != nil {
+		Response.Fail(c, &Response.Error{
+			Code: 211111,
+			Msg:  err.Error(),
+		})
+		return
+	}
+	if !ok {
+		Response.Fail(c, &Response.Error{
+			Code: 211111,
+			Msg:  "验证码错误",
+		})
+		return
+	}
+	// 由于我主要是靠email验证，如果是手机号码，那就是findbyphone
+	var user domain.User
+	// 有没有可能，咱这个手机号码，是一个新用户呢？todo 需要增加情况
+	//user, err = u.svc.FindByEmail(c.Request.Context(), req.Phone)
+	user, err = u.svc.FindOrCreate(c, req.Phone)
+	if err != nil {
+		c.JSON(http.StatusOK, gin.H{"error": err.Error()})
+		return
+	}
+	err = u.SetJWTToken(c, user.ID)
+	if err != nil {
+		Response.Fail(c, &Response.Error{Code: 500, Msg: "签发 Token 失败"})
+		return
+	}
+	log.Println("验证码校验成功")
+	Response.OK(c, gin.H{
+		"message": "登录成功",
+		"user": gin.H{
+			"id":       user.ID,
+			"email":    user.Email,
+			"nickname": user.Nickname,
+		},
+	})
+	return
+}
+
 func (u *UserHandler) RegisterRoutes(server *gin.Engine) {
 	ug := server.Group("/users")
 	ug.POST("/signup", u.SignUp)
@@ -298,6 +403,8 @@ func (u *UserHandler) RegisterRoutes(server *gin.Engine) {
 	ug.POST("/login", u.LoginJWT)
 	ug.POST("/edit", u.Edit)
 	ug.GET("/profile", u.Profile)
+	ug.POST("/login_sms/code/send", u.SendLoginSMSCode)
+	ug.POST("login_sms", u.LoginSMS)
 }
 
 type UserClaims struct {

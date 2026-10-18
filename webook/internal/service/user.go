@@ -65,9 +65,58 @@ func (svc *UserService) FindById(ctx context.Context, userid int64) (domain.User
 	return svc.repo.FindById(ctx, userid)
 }
 
+func (svc *UserService) FindByEmail(ctx context.Context, email string) (domain.User, error) {
+	return svc.repo.FindByEmail(ctx, email)
+}
+
+func (svc *UserService) FindByPhone(ctx context.Context, phone string) (domain.User, error) {
+	panic("implement me")
+	//return svc.repo.FindById(ctx, userid)
+}
+
 func (svc *UserService) Profile(ctx context.Context, userid int64) (domain.User, error) {
 	//u, err := svc.repo.FindById(ctx, userid)
 
 	return svc.repo.FindById(ctx, userid)
+}
 
+func (svc *UserService) FindOrCreate(ctx context.Context, email string) (domain.User, error) {
+	// 1. 尝试查找用户
+	// 快路径
+	user, err := svc.repo.FindByEmail(ctx, email)
+	// 2. 如果没报错，说明用户存在，直接返回
+	if err == nil {
+		return user, nil
+	}
+	// 3. 如果报错，且不是“用户不存在”，说明是数据库挂了等系统级错误，直接抛出
+	if !errors.Is(err, repository.ErrUserNotFound) {
+		return domain.User{}, err // 向上抛出真实错误
+	}
+
+	// 触发降级，就不走满路径了
+	// 在系统资源不足，触发降级之后，不执行慢路径了
+	if ctx.Value("Downgrade") == true {
+		return domain.User{}, errors.New("系统降级了")
+	}
+
+	// 4. 确实是新用户（UserNotFound），进行创建
+	// 慢路径
+	newUser := domain.User{
+		Email:    email,
+		Nickname: email,
+	}
+
+	// 执行创建
+	err = svc.repo.Create(ctx, newUser)
+	if err != nil {
+		if errors.Is(err, ErrUserDuplicateEmail) {
+			return svc.repo.FindByEmail(ctx, email)
+		}
+		return domain.User{}, err // 创建失败直接返回错误
+	}
+
+	// 5. 创建成功后，再次查库（或者直接把 Create 返回的 user 返回）
+	// 再次查库可以确保拿到数据库生成的 ID 和创建时间
+	// todo:这里将来可能会有主从延时的问题
+	return svc.repo.FindByEmail(ctx, email)
 }

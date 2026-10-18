@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"time"
@@ -36,7 +37,8 @@ func (r *UserRepository) Create(ctx context.Context, u domain.User) error {
 	fmt.Println("repo:", u)
 	return r.dao.Insert(ctx, dao.User{
 		Id:       u.ID,
-		Email:    u.Email,
+		Email:    sql.NullString{u.Email, true},
+		Nickname: u.Nickname,
 		Password: u.Password,
 	})
 }
@@ -58,7 +60,7 @@ func (r *UserRepository) FindById(ctx context.Context, userid int64) (domain.Use
 	}
 	return domain.User{
 		ID:       user.Id,
-		Email:    user.Email,
+		Email:    user.Email.String,
 		Nickname: user.Nickname,
 		Birthday: t,
 		AboutMe:  user.AboutMe,
@@ -122,7 +124,7 @@ func (r *UserRepository) FindByEmail(ctx context.Context, email string) (domain.
 	}
 	return domain.User{
 		ID:       u.Id,
-		Email:    u.Email,
+		Email:    u.Email.String,
 		Password: u.Password,
 	}, nil
 }
@@ -141,4 +143,23 @@ func (r *UserRepository) Update(ctx context.Context, u domain.User) error {
 		daouser.Birthday = &t
 	}
 	return r.dao.Update(ctx, daouser)
+}
+
+func (r *UserRepository) entityToDomain(ud dao.User) domain.User {
+	return domain.User{
+		ID:       ud.Id,
+		Email:    ud.Email.String,
+		Nickname: ud.Nickname,
+		AboutMe:  ud.AboutMe,
+	}
+}
+
+func (r *UserRepository) DomainToEntity(du domain.User) dao.User {
+	return dao.User{
+		Id:       du.ID,
+		Email:    sql.NullString{String: du.Email, Valid: du.Email != ""},
+		Nickname: du.Nickname,
+		AboutMe:  du.AboutMe,
+		Utime:    time.Now().Unix(),
+	}
 }
