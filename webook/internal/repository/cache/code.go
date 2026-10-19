@@ -26,7 +26,11 @@ var setCodeScript string
 //go:embed lua/verify_code.lua
 var luaVerifyCode string
 
-type CodeCache struct {
+type CodeCache interface {
+	Verify(ctx context.Context, biz string, phone string, expectedCode string) (bool, error)
+	Set(ctx context.Context, biz, phone, code string) error
+}
+type RedisCodeCache struct {
 	client     redis.Cmdable
 	expiration time.Duration
 }
@@ -36,11 +40,11 @@ A 用到了 B，B一定是接口
 A 用到了 B，B一定是A的字段
 A 用到了B，A绝对不初始化B，而是外敏接入
 */
-func NewCodeCache(client redis.Cmdable) *CodeCache {
-	return &CodeCache{client: client}
+func NewCodeCache(client redis.Cmdable) CodeCache {
+	return &RedisCodeCache{client: client}
 }
 
-func (c *CodeCache) Verify(ctx context.Context, biz string, phone string, expectedCode string) (bool, error) {
+func (c *RedisCodeCache) Verify(ctx context.Context, biz string, phone string, expectedCode string) (bool, error) {
 	// 1. 执行 Lua 脚本
 	res, err := c.client.Eval(ctx, luaVerifyCode, []string{c.key(biz, phone)}, expectedCode).Int()
 	fmt.Println(res, err)
@@ -64,7 +68,7 @@ func (c *CodeCache) Verify(ctx context.Context, biz string, phone string, expect
 }
 
 // ctx, biz, phone, code
-func (c *CodeCache) Set(ctx context.Context, biz, phone, code string) error {
+func (c *RedisCodeCache) Set(ctx context.Context, biz, phone, code string) error {
 	res, err := c.client.Eval(ctx, setCodeScript, []string{c.key(biz, phone)}, code).Int()
 	if err != nil {
 		return err
@@ -79,11 +83,11 @@ func (c *CodeCache) Set(ctx context.Context, biz, phone, code string) error {
 	case -2:
 		//系统错误
 		return ErrSystem
-
+	default:
+		return ErrCodeUnknown
 	}
-	return nil
 }
 
-func (c *CodeCache) key(biz string, phone string) string {
+func (c *RedisCodeCache) key(biz string, phone string) string {
 	return fmt.Sprintf("phone_code:%s:%s", biz, phone)
 }

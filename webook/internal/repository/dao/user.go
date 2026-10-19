@@ -15,17 +15,22 @@ var (
 	ErrUserNotFound   = gorm.ErrRecordNotFound
 )
 
-type UserDAO struct {
+type UserDAO interface {
+	Insert(ctx context.Context, user User) error
+	FindByEmail(ctx context.Context, email string) (User, error)
+	Update(ctx context.Context, u User) error
+	FindByID(ctx context.Context, userid int64) (User, error)
+}
+
+type MysqlUserDAO struct {
 	db *gorm.DB
 }
 
-func NewUserDAO(db *gorm.DB) *UserDAO {
-	return &UserDAO{
-		db: db,
-	}
+func NewUserDAO(db *gorm.DB) UserDAO {
+	return &MysqlUserDAO{db: db}
 }
 
-func (u *UserDAO) Insert(ctx context.Context, user User) error {
+func (u *MysqlUserDAO) Insert(ctx context.Context, user User) error {
 	now := time.Now().UnixMilli() //毫秒数
 	//更新ctime与utime的时间
 	user.Ctime = now
@@ -43,7 +48,7 @@ func (u *UserDAO) Insert(ctx context.Context, user User) error {
 	}
 	return err
 }
-func (d *UserDAO) FindByEmail(ctx context.Context, email string) (User, error) {
+func (d *MysqlUserDAO) FindByEmail(ctx context.Context, email string) (User, error) {
 	var u User
 	err := d.db.WithContext(ctx).Where("email = ?", email).First(&u).Error
 	return u, err
@@ -73,7 +78,7 @@ type User struct {
 //	AboutMe  string `json:"about_me"`
 //}
 
-func (d *UserDAO) Update(ctx context.Context, u User) error {
+func (d *MysqlUserDAO) Update(ctx context.Context, u User) error {
 	// 用 Updates + map，只更新非零字段
 	return d.db.WithContext(ctx).
 		Model(&User{}).
@@ -86,7 +91,7 @@ func (d *UserDAO) Update(ctx context.Context, u User) error {
 		}).Error
 }
 
-func (d *UserDAO) FindByID(ctx context.Context, userid int64) (User, error) {
+func (d *MysqlUserDAO) FindByID(ctx context.Context, userid int64) (User, error) {
 	var u User
 	err := d.db.WithContext(ctx).Where("id = ?", userid).First(&u).Error
 	return u, err

@@ -25,14 +25,14 @@ func InitApp() (*gin.Engine, error) {
 	userDAO := dao.NewUserDAO(db)
 	client := InitRedis()
 	userCache := cache.NewUserCache(client)
-	userRepository := repository.NewUserRepository(userDAO, userCache)
-	userService := service.NewUserService(userRepository)
+	userRepository := repository.NewUserRepositoryv1(userDAO, userCache)
+	userServiceInterface := service.NewUserService(userRepository)
 	codeCache := cache.NewCodeCache(client)
 	codeRepository := repository.NewCodeRepository(codeCache)
 	config := InitEmailConfig()
 	qqService := qq.NewEmailService(config)
-	codeService := service.NewCodeService(codeRepository, qqService)
-	userHandler := web.NewUserHandler(userService, codeService)
+	codeServiceInterface := service.NewCodeService(codeRepository, qqService)
+	userHandler := web.NewUserHandler(userServiceInterface, codeServiceInterface)
 	engine := InitWebServer(v, userHandler)
 	return engine, nil
 }

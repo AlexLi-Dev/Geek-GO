@@ -1,0 +1,36 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: webook
+  namespace: webook
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: webook
+  template:
+    metadata:
+      labels:
+        app: webook
+    spec:
+      containers:
+        - name: webook
+          image: webook:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          # ✅ 不需要 env，Go 代码里写死 DNS
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: webook
+  namespace: webook
+spec:
+  selector:
+    app: webook
+  ports:
+    - port: 8080          # Service 内部端口
+      targetPort: 8080    # 容器端口
+      nodePort: 31080     # 节点端口，外部访问用
+  type: NodePort

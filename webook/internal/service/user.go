@@ -13,14 +13,23 @@ var ErrUserDuplicateEmail = repository.ErrUserDuplicateEmail
 var ErrInvalidUserorPassword = errors.New("邮箱或密码错误")
 var ErrUserNotFound = repository.ErrUserNotFound
 
-type UserService struct {
-	repo *repository.UserRepository
+type UserServiceInterface interface {
+	SignUp(ctx context.Context, u domain.User) error
+	Login(ctx context.Context, email string, password string) (domain.User, error)
+	Edit(ctx context.Context, u domain.User) error
+	FindById(ctx context.Context, userid int64) (domain.User, error)
+	FindByEmail(ctx context.Context, email string) (domain.User, error)
+	FindOrCreate(ctx context.Context, email string) (domain.User, error)
 }
 
-func NewUserService(repo *repository.UserRepository) *UserService {
-	return &UserService{
-		repo: repo,
-	}
+var _ UserServiceInterface = (*UserService)(nil)
+
+type UserService struct {
+	repo repository.UserRepository
+}
+
+func NewUserService(repo repository.UserRepository) UserServiceInterface {
+	return &UserService{repo: repo}
 }
 
 func (svc *UserService) SignUp(ctx context.Context, u domain.User) error {

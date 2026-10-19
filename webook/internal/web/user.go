@@ -19,15 +19,17 @@ import (
 
 const ()
 
+var _ Handler = (*UserHandler)(nil)
+
 // UserHandler 定义用户有关的路由
 type UserHandler struct {
 	emailExp    *regexp.Regexp
 	passwordExp *regexp.Regexp
-	svc         *service.UserService
-	smssvc      *service.CodeService
+	svc         service.UserServiceInterface
+	smssvc      service.CodeServiceInterface
 }
 
-func NewUserHandler(svc *service.UserService, smssvc *service.CodeService) *UserHandler {
+func NewUserHandler(svc service.UserServiceInterface, smssvc service.CodeServiceInterface) *UserHandler {
 	emailexp := regexp.MustCompile(`^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$`)
 	passwdexp := regexp.MustCompile(`^.{6,20}$`)
 	return &UserHandler{
@@ -234,22 +236,24 @@ func (u *UserHandler) Edit(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-
-	// ✅ userId 从 Session 取，不从请求体取
-	sess := sessions.Default(c)
-	userId := sess.Get("userid")
-	if userId == nil {
+	userId, ok := c.Get("claims_userid")
+	if !ok {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "未登录"})
 		return
 	}
+	uId, ok := userId.(int64)
+	if !ok {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "系统错误"})
+		return
+	}
+
 	userinfo := domain.User{
-		ID:       userId.(int64),
+		ID:       uId,
 		Nickname: req.Nickname,
 		Birthday: req.Birthday,
 		AboutMe:  req.AboutMe,
 	}
 
-	// 调用 service 更新
 	err := u.svc.Edit(c, userinfo)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "更新失败"})

@@ -12,8 +12,12 @@ import (
 )
 
 var ErrKeyNotExist = redis.Nil //const Nil = RedisError("redis: nil")
+type UserCache interface {
+	Get(ctx context.Context, id int64) (domain.User, error)
+	Set(ctx context.Context, user domain.User) error
+}
 
-type UserCache struct {
+type RedisUserCache struct {
 	client     redis.Cmdable
 	expiration time.Duration
 }
@@ -23,14 +27,14 @@ A 用到了 B，B一定是接口
 A 用到了 B，B一定是A的字段
 A 用到了B，A绝对不初始化B，而是外敏接入
 */
-func NewUserCache(client redis.Cmdable) *UserCache {
-	return &UserCache{client: client}
+func NewUserCache(client redis.Cmdable) UserCache {
+	return &RedisUserCache{client: client}
 }
 
 // 只要error为nul，就任务缓存里有数据
 // 如果没有数据，就返回一个特定的error
 
-func (cache *UserCache) Get(ctx context.Context, id int64) (domain.User, error) {
+func (cache *RedisUserCache) Get(ctx context.Context, id int64) (domain.User, error) {
 	key := cache.key(id)
 
 	// 数据不存在,err = redis.nil
@@ -43,17 +47,17 @@ func (cache *UserCache) Get(ctx context.Context, id int64) (domain.User, error) 
 	return u, err
 }
 
-func (cache *UserCache) Set(ctx context.Context, user domain.User) error {
+func (cache *RedisUserCache) Set(ctx context.Context, user domain.User) error {
 	val, err := json.Marshal(user)
 	if err != nil {
 		return err
 	}
 
-	return cache.client.Set(ctx, "user", val, cache.expiration).Err()
+	return cache.client.Set(ctx, cache.key(user.ID), val, cache.expiration).Err()
 
 }
 
-func (cache *UserCache) key(id int64) string {
+func (cache *RedisUserCache) key(id int64) string {
 	// user:info:123
 	//user_info_123
 	//部门_小组_user_info_key

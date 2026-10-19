@@ -9,6 +9,7 @@ import (
 	"github.com/AlexLi-Dev/webook/internal/repository/cache"
 	"github.com/AlexLi-Dev/webook/internal/repository/dao"
 	"github.com/AlexLi-Dev/webook/internal/service"
+	"github.com/AlexLi-Dev/webook/internal/service/sms"
 	"github.com/AlexLi-Dev/webook/internal/service/sms/qq"
 	"github.com/AlexLi-Dev/webook/internal/web"
 	"github.com/gin-gonic/gin"
@@ -25,37 +26,37 @@ func InitEmailConfig() qq.Config {
 
 func InitApp() (*gin.Engine, error) {
 	wire.Build(
-		// 第三方服务配置
+		// 1. 第三方服务
 		InitEmailConfig,
 		qq.NewEmailService,
+		wire.Bind(new(sms.Servicev2), new(*qq.Service)),
 
-		// 基础组件
+		// 2. 基础组件
 		InitDB,
 		InitRedis,
-
-		// 接口绑定
+		// ✅ 唯一的必须 Bind：*redis.Client 不是接口，但下游需要 Cmdable 接口
 		wire.Bind(new(redis.Cmdable), new(*redis.Client)),
-		wire.Bind(new(web.Handler), new(*web.UserHandler)),
 
-		// 数据层
+		// 3. 数据层 (以下构造函数都直接返回接口，不需要 Bind)
 		dao.NewUserDAO,
 		cache.NewUserCache,
 		cache.NewCodeCache,
-		repository.NewUserRepository,
+		repository.NewUserRepositoryv1,
 		repository.NewCodeRepository,
 
-		// 业务层
+		// 4. 业务层 (以下构造函数都直接返回接口，不需要 Bind)
 		service.NewUserService,
 		service.NewCodeService,
 
-		// 接口层
+		// 5. 接口层 (NewUserHandler 返回结构体，需要 Bind 成接口)
 		web.NewUserHandler,
+		wire.Bind(new(web.Handler), new(*web.UserHandler)),
 
-		// 中间件层
+		// 6. 中间件与最终组装
 		InitMiddlewares,
-
-		// ✅ 最终组装：它是唯一返回 *gin.Engine 的 Provider
 		InitWebServer,
 	)
 	return nil, nil
 }
+
+//只要构造函数（NewXXX）的返回值写的是接口，wire.go 里就绝对不能写对应的 wire.Bind。

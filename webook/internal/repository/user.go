@@ -16,19 +16,25 @@ import (
 var ErrUserDuplicateEmail = dao.ErrDuplicateEmail
 var ErrUserNotFound = dao.ErrUserNotFound
 
-type UserRepository struct {
-	dao   *dao.UserDAO
-	cache *cache.UserCache
+type UserRepository interface {
+	Create(ctx context.Context, u domain.User) error
+	FindById(ctx context.Context, userid int64) (domain.User, error)
+	FindByEmail(ctx context.Context, email string) (domain.User, error)
+	Update(ctx context.Context, u domain.User) error
+}
+type UserRepositoryv1 struct {
+	dao   dao.UserDAO
+	cache cache.UserCache
 }
 
-func NewUserRepository(dao *dao.UserDAO, userCache *cache.UserCache) *UserRepository {
-	return &UserRepository{
+func NewUserRepositoryv1(dao dao.UserDAO, userCache cache.UserCache) UserRepository {
+	return &UserRepositoryv1{
 		dao:   dao,
 		cache: userCache,
 	}
 }
 
-func (r *UserRepository) Create(ctx context.Context, u domain.User) error {
+func (r *UserRepositoryv1) Create(ctx context.Context, u domain.User) error {
 	/*
 		如果流量非常大了之后，可以在这里做缓存
 			做一个userid：user的缓存，一个user-email:user缓存，用户一登陆，就可以命中缓存
@@ -43,7 +49,7 @@ func (r *UserRepository) Create(ctx context.Context, u domain.User) error {
 	})
 }
 
-func (r *UserRepository) FindById(ctx context.Context, userid int64) (domain.User, error) {
+func (r *UserRepositoryv1) FindById(ctx context.Context, userid int64) (domain.User, error) {
 	// 先从cache里面找
 	// 再从dao里面找
 	// 找到了回写的cache
@@ -68,7 +74,7 @@ func (r *UserRepository) FindById(ctx context.Context, userid int64) (domain.Use
 
 }
 
-func (r *UserRepository) FindByIdv2(ctx context.Context, userid int64) (domain.User, error) {
+func (r *UserRepositoryv1) FindByIdv2(ctx context.Context, userid int64) (domain.User, error) {
 	u, err := r.cache.Get(ctx, userid)
 	if err == nil {
 		return u, nil
@@ -114,7 +120,7 @@ func (r *UserRepository) FindByIdv2(ctx context.Context, userid int64) (domain.U
 
 }
 
-func (r *UserRepository) FindByEmail(ctx context.Context, email string) (domain.User, error) {
+func (r *UserRepositoryv1) FindByEmail(ctx context.Context, email string) (domain.User, error) {
 	u, err := r.dao.FindByEmail(ctx, email)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -129,7 +135,7 @@ func (r *UserRepository) FindByEmail(ctx context.Context, email string) (domain.
 	}, nil
 }
 
-func (r *UserRepository) Update(ctx context.Context, u domain.User) error {
+func (r *UserRepositoryv1) Update(ctx context.Context, u domain.User) error {
 	var daouser = dao.User{
 		Id:       u.ID,
 		Nickname: u.Nickname,
@@ -145,7 +151,7 @@ func (r *UserRepository) Update(ctx context.Context, u domain.User) error {
 	return r.dao.Update(ctx, daouser)
 }
 
-func (r *UserRepository) entityToDomain(ud dao.User) domain.User {
+func (r *UserRepositoryv1) entityToDomain(ud dao.User) domain.User {
 	return domain.User{
 		ID:       ud.Id,
 		Email:    ud.Email.String,
@@ -154,7 +160,7 @@ func (r *UserRepository) entityToDomain(ud dao.User) domain.User {
 	}
 }
 
-func (r *UserRepository) DomainToEntity(du domain.User) dao.User {
+func (r *UserRepositoryv1) DomainToEntity(du domain.User) dao.User {
 	return dao.User{
 		Id:       du.ID,
 		Email:    sql.NullString{String: du.Email, Valid: du.Email != ""},

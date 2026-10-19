@@ -11,20 +11,23 @@ import (
 
 	"github.com/AlexLi-Dev/webook/internal/repository"
 	"github.com/AlexLi-Dev/webook/internal/service/sms"
-	"github.com/AlexLi-Dev/webook/internal/service/sms/qq"
 )
 
+type CodeServiceInterface interface {
+	Send(ctx context.Context, username string, biz string, phone string) error
+	Verify(ctx context.Context, biz string, phone string, expectedCode string) (bool, error)
+}
 type CodeService struct {
-	repo   *repository.CodeRepository
+	repo   repository.CodeRepository
 	smsSvc sms.Servicev2
 
 	//retrySmsSvc sms.Servicev2 //加一个重试的短信业务
 }
 
-func NewCodeService(repo *repository.CodeRepository, qqService *qq.Service) *CodeService {
+func NewCodeService(repo repository.CodeRepository, smsSvc sms.Servicev2) CodeServiceInterface {
 	return &CodeService{
 		repo:   repo,
-		smsSvc: qqService,
+		smsSvc: smsSvc,
 	}
 }
 

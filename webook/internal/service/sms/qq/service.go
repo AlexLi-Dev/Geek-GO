@@ -23,12 +23,28 @@ type Service struct {
 	templates sync.Map
 }
 
-func NewEmailService(fromEmail, authCode string) *Service {
+// 依赖注入 start -----
+type Config struct {
+	FromEmail string
+	AuthCode  string
+}
+
+// 让构造函数接收这个结构体
+func NewEmailService(cfg Config) *Service {
 	return &Service{
-		fromEmail: fromEmail,
-		authCode:  authCode,
+		fromEmail: cfg.FromEmail,
+		authCode:  cfg.AuthCode,
 	}
 }
+
+// 依赖注入 end -----
+
+//func NewEmailService(fromEmail string, authCode string) *Service {
+//	return &Service{
+//		fromEmail: fromEmail,
+//		authCode:  authCode,
+//	}
+//}
 
 // getTemplate 从 embed.FS 中加载并缓存模板
 func (s *Service) getTemplate(filename string) (*template.Template, error) {
