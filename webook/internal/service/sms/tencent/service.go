@@ -14,6 +14,7 @@ type Service struct {
 	appId     *string
 	signature *string
 	client    *sms.Client
+	//limiter   ratelimit.Limiter
 }
 
 //type ServiceString string
@@ -29,10 +30,30 @@ func NewService(client *sms.Client, appId string, signature string) *Service {
 		appId:     tkit.Toptr[string](appId),
 		signature: tkit.Toptr[string](signature),
 		client:    client,
+		//limiter:   limiter,
 	}
 }
 
 func (s *Service) Send(ctx context.Context, tplId string, args []string, numbers ...string) error {
+
+	/*
+		1.系统错误
+		2. 可以限流： 保守策略，你的下游很坑的时候
+		3. 可以不限： 你的下游很强，业务可用性要求很高，尽量容错策略
+
+
+	*/
+	/*
+		limited, err := s.limiter.Limit(ctx, "sms:tencent:")
+		if err != nil {
+
+			return fmt.Errorf("短信服务判断是否限流出现问题:%w", err)
+		}
+		if limited {
+			return fmt.Errorf("触发了限流")
+		}
+	*/
+
 	req := sms.NewSendSmsRequest()
 	req.SmsSdkAppId = s.appId
 	req.SignName = s.signature

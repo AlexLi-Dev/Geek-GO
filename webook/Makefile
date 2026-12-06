@@ -41,4 +41,8 @@ mock:
 	# 业务层
 	mockgen -destination=internal/service/mocks/user.mock.go -package=svcmocks github.com/AlexLi-Dev/webook/internal/service UserServiceInterface
 	mockgen -destination=internal/service/mocks/code.mock.go -package=svcmocks github.com/AlexLi-Dev/webook/internal/service CodeServiceInterface
+	mockgen -destination=internal/repository/mocks/user.mock.go -package=repomocks github.com/AlexLi-Dev/webook/internal/repository UserRepository
+	mockgen -destination=internal/repository/mocks/code.mock.go -package=repomocks github.com/AlexLi-Dev/webook/internal/repository CodeRepository
 	@echo "\033[32m==> Mock 生成完成！\033[0m"
+#	article
+	mockgen -source=internal/service/article.go -destination=internal/service/mocks/article.mock.go -package=svcmocks

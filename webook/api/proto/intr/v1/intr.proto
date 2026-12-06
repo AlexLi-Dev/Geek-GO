@@ -1,0 +1,19 @@
+syntax = "proto3";
+package intr.v1;  //package intr.v1 定义 protobuf 的命名空间,生成了一个grpc语义的namespace (代码层面的版本控制)
+option go_package="github.com/AlexLi-Dev/webook/api/ptoto/gen/intr;intrv1"; // 分号后面是别名的意思 （生成的文件上的版本控制）
+option go_package="/intr;intrv1"; // 分号后面是别名的意思 （生成的文件上的版本控制）
+
+service InteractiveService {
+  rpc IncrReadCnt(IncrReadCntRequest) returns (IncrReadCntResponse);
+
+}
+
+message IncrReadCntRequest {
+  string biz = 1;
+  int64 biz_id =2;
+}
+
+message IncrReadCntResponse {
+  // 有些公司会有一个特定的规范
+}
+

@@ -12,6 +12,7 @@ import (
 	"github.com/AlexLi-Dev/webook/internal/service/sms"
 	"github.com/AlexLi-Dev/webook/internal/service/sms/qq"
 	"github.com/AlexLi-Dev/webook/internal/web"
+	ijwt "github.com/AlexLi-Dev/webook/internal/web/jwt"
 	"github.com/gin-gonic/gin"
 	"github.com/google/wire"
 	"github.com/redis/go-redis/v9"
@@ -49,6 +50,7 @@ func InitApp() (*gin.Engine, error) {
 		service.NewCodeService,
 
 		// 5. 接口层 (NewUserHandler 返回结构体，需要 Bind 成接口)
+		ijwt.NewRedisJWTHandler,
 		web.NewUserHandler,
 		wire.Bind(new(web.Handler), new(*web.UserHandler)),
 

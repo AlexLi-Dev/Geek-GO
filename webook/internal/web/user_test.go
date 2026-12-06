@@ -48,7 +48,7 @@ func TestUserHandler_SignUp(t *testing.T) {
 			gin.SetMode(gin.TestMode)
 			server := gin.New()
 			// 用不上的穿入nil，要与上面的mockfunc对应
-			h := NewUserHandler(tc.mockFunc(ctrl), nil)
+			h := NewUserHandler(tc.mockFunc(ctrl), nil, nil)
 			h.RegisterRoutes(server)
 
 			req, err := http.NewRequest(http.MethodPost, "/users/signup", bytes.NewBuffer([]byte(tc.reqBody)))

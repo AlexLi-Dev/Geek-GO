@@ -14,16 +14,18 @@ import (
 	"github.com/AlexLi-Dev/webook/internal/service"
 	"github.com/AlexLi-Dev/webook/internal/service/sms/qq"
 	"github.com/AlexLi-Dev/webook/internal/web"
+	"github.com/AlexLi-Dev/webook/internal/web/jwt"
 	"github.com/gin-gonic/gin"
 )
 
 // Injectors from wire.go:
 
 func InitApp() (*gin.Engine, error) {
-	v := InitMiddlewares()
+	client := InitRedis()
+	handler := jwt.NewRedisJWTHandler(client)
+	v := InitMiddlewares(handler)
 	db := InitDB()
 	userDAO := dao.NewUserDAO(db)
-	client := InitRedis()
 	userCache := cache.NewUserCache(client)
 	userRepository := repository.NewUserRepositoryv1(userDAO, userCache)
 	userServiceInterface := service.NewUserService(userRepository)
@@ -32,7 +34,7 @@ func InitApp() (*gin.Engine, error) {
 	config := InitEmailConfig()
 	qqService := qq.NewEmailService(config)
 	codeServiceInterface := service.NewCodeService(codeRepository, qqService)
-	userHandler := web.NewUserHandler(userServiceInterface, codeServiceInterface)
+	userHandler := web.NewUserHandler(userServiceInterface, codeServiceInterface, handler)
 	engine := InitWebServer(v, userHandler)
 	return engine, nil
 }

@@ -12,6 +12,7 @@ import (
 	"github.com/AlexLi-Dev/webook/internal/domain"
 	"github.com/AlexLi-Dev/webook/internal/repository/cache"
 	"github.com/AlexLi-Dev/webook/internal/service"
+	ijwt "github.com/AlexLi-Dev/webook/internal/web/jwt"
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
@@ -27,9 +28,10 @@ type UserHandler struct {
 	passwordExp *regexp.Regexp
 	svc         service.UserServiceInterface
 	smssvc      service.CodeServiceInterface
+	ijwt.Handler
 }
 
-func NewUserHandler(svc service.UserServiceInterface, smssvc service.CodeServiceInterface) *UserHandler {
+func NewUserHandler(svc service.UserServiceInterface, smssvc service.CodeServiceInterface, hdl ijwt.Handler) *UserHandler {
 	emailexp := regexp.MustCompile(`^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$`)
 	passwdexp := regexp.MustCompile(`^.{6,20}$`)
 	return &UserHandler{
@@ -37,6 +39,7 @@ func NewUserHandler(svc service.UserServiceInterface, smssvc service.CodeService
 		passwordExp: passwdexp,
 		svc:         svc,
 		smssvc:      smssvc,
+		Handler:     hdl,
 	}
 }
 
@@ -175,10 +178,11 @@ func (u *UserHandler) LoginJWT(c *gin.Context) {
 	//sess.Save()
 
 	//生成一个jwt token
-	if err := u.SetJWTToken(c, user.ID); err != nil {
-		c.JSON(http.StatusOK, gin.H{"error": "系统错误"})
+	if err := u.SetLoginToken(c, user.ID); err != nil {
+		c.JSON(http.StatusOK, gin.H{"error": "系统错误,设置token错误"})
 		return
 	}
+
 	person := struct {
 		Email    string
 		Nickname string
@@ -195,24 +199,24 @@ func (u *UserHandler) LoginJWT(c *gin.Context) {
 
 }
 
-func (u *UserHandler) SetJWTToken(c *gin.Context, userid int64) error {
-	claims := UserClaims{
-		RegisteredClaims: jwt.RegisteredClaims{
-			ExpiresAt: jwt.NewNumericDate(time.Now().Add(1 * time.Minute)),
-		},
-		Uid:       userid,
-		UserAgent: c.Request.UserAgent(),
-	}
-	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
-	//JWT 的签名和内容绑死，改了内容就必须重新签名，不能只改 exp 字段。
-	tokenStr, err := token.SignedString([]byte("OZxaVdAi3yP0sRLbtMoWOONXf43XddQp"))
-	if err != nil {
-		return err
-	}
-	c.Header("x-jwt-token", tokenStr)
-	c.Header("Authorization", "Bearer "+tokenStr)
-	return err
-}
+//func (u *UserHandler) SetJWTToken(c *gin.Context, userid int64) error {
+//	claims := UserClaims{
+//		RegisteredClaims: jwt.RegisteredClaims{
+//			ExpiresAt: jwt.NewNumericDate(time.Now().Add(1 * time.Minute)),
+//		},
+//		Uid:       userid,
+//		UserAgent: c.Request.UserAgent(),
+//	}
+//	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
+//	//JWT 的签名和内容绑死，改了内容就必须重新签名，不能只改 exp 字段。
+//	tokenStr, err := token.SignedString([]byte("OZxaVdAi3yP0sRLbtMoWOONXf43XddQp"))
+//	if err != nil {
+//		return err
+//	}
+//	c.Header("x-jwt-token", tokenStr)
+//	c.Header("Authorization", "Bearer "+tokenStr)
+//	return err
+//}
 
 func (u *UserHandler) Logout(c *gin.Context) {
 	sess := sessions.Default(c)
@@ -223,6 +227,16 @@ func (u *UserHandler) Logout(c *gin.Context) {
 	})
 	sess.Save()
 	c.JSON(http.StatusOK, gin.H{"message": "退出登陆"})
+}
+
+func (u *UserHandler) LogoutJWT(c *gin.Context) {
+	err := u.ClearToken(c)
+	if err != nil {
+		c.JSON(http.StatusOK, Response.Result{Code: 5, Msg: "系统错误"})
+		return
+	}
+	c.JSON(http.StatusOK, Response.Result{Msg: "退出登录成功"})
+	return
 }
 
 func (u *UserHandler) Edit(c *gin.Context) {
@@ -236,25 +250,28 @@ func (u *UserHandler) Edit(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	userId, ok := c.Get("claims_userid")
+	user, ok := c.MustGet("claims").(ijwt.UserClaims)
 	if !ok {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "未登录"})
 		return
 	}
-	uId, ok := userId.(int64)
-	if !ok {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "系统错误"})
+
+	// 校验生日
+	birthday, err := time.Parse(time.DateOnly, req.Birthday)
+	if err != nil {
+		//ctx.String(http.StatusOK, "系统错误")
+		c.String(http.StatusOK, "生日格式不对")
 		return
 	}
-
 	userinfo := domain.User{
-		ID:       uId,
+		ID:       user.Uid,
 		Nickname: req.Nickname,
-		Birthday: req.Birthday,
+		Birthday: birthday,
 		AboutMe:  req.AboutMe,
 	}
 
-	err := u.svc.Edit(c, userinfo)
+	// todo 这里后续还需要改造
+	err = u.svc.Edit(c, userinfo)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "更新失败"})
 		return
@@ -270,18 +287,14 @@ func (u *UserHandler) Profile(c *gin.Context) {
 	//	c.JSON(401, gin.H{"error": "未登录"})
 	//	return
 	//}
-	userId, ok := c.Get("claims_userid")
+	user, ok := c.MustGet("claims").(ijwt.UserClaims)
+
 	if !ok {
 		// 这里可以增加一个监控
 		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "系统错误"})
 		return
 	}
-	uId, ok := userId.(int64)
-	if !ok {
-		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "系统错误"})
-		return
-	}
-	userinfo, err := u.svc.FindById(c.Request.Context(), uId)
+	userinfo, err := u.svc.FindById(c.Request.Context(), user.Uid)
 	if err != nil {
 		c.JSON(500, gin.H{"error": "查询失败"})
 		return
@@ -296,7 +309,7 @@ func (u *UserHandler) Profile(c *gin.Context) {
 		ID:       userinfo.ID,
 		Email:    userinfo.Email,
 		Nickname: userinfo.Nickname,
-		Birthday: userinfo.Birthday,
+		Birthday: userinfo.Birthday.Format(time.DateOnly),
 		AboutMe:  userinfo.AboutMe,
 	}
 
@@ -383,11 +396,13 @@ func (u *UserHandler) LoginSMS(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"error": err.Error()})
 		return
 	}
-	err = u.SetJWTToken(c, user.ID)
-	if err != nil {
-		Response.Fail(c, &Response.Error{Code: 500, Msg: "签发 Token 失败"})
+
+	if err = u.SetLoginToken(c, user.ID); err != nil {
+		// 记录日志
+		Response.Fail(c, &Response.Error{Code: 5, Msg: "签发 Token 失败"})
 		return
 	}
+
 	log.Println("验证码校验成功")
 	Response.OK(c, gin.H{
 		"message": "登录成功",
@@ -400,6 +415,37 @@ func (u *UserHandler) LoginSMS(c *gin.Context) {
 	return
 }
 
+func (u *UserHandler) RefreshToken(c *gin.Context) {
+	refreshToken := ExtractToken(c)
+	var rc RefreshClaims
+	token, err := jwt.ParseWithClaims(refreshToken, &rc, func(token *jwt.Token) (interface{}, error) {
+		return ijwt.RCJWTKey, nil
+	})
+	if err != nil || !token.Valid {
+		c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": err.Error()})
+		return
+	}
+
+	err = u.CheckSession(c, rc.Ssid)
+	if err != nil {
+		c.AbortWithStatusJSON(http.StatusOK, Response.Result{
+			Code: http.StatusUnauthorized,
+			Msg:  "redis or token 有问题",
+		})
+		return
+	}
+
+	// 搞个新的access token
+	err = u.SetJWTToken(c, rc.Uid, rc.Ssid)
+	if err != nil {
+		c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": err.Error()})
+	}
+	c.JSON(http.StatusOK, Response.Result{
+		Code: http.StatusOK,
+		Msg:  "Ok",
+	})
+}
+
 func (u *UserHandler) RegisterRoutes(server *gin.Engine) {
 	ug := server.Group("/users")
 	ug.POST("/signup", u.SignUp)
@@ -409,14 +455,16 @@ func (u *UserHandler) RegisterRoutes(server *gin.Engine) {
 	ug.GET("/profile", u.Profile)
 	ug.POST("/login_sms/code/send", u.SendLoginSMSCode)
 	ug.POST("login_sms", u.LoginSMS)
+	ug.POST("/refresh_token", u.RefreshToken)
+	ug.GET("/logout", u.Logout)
 }
 
-type UserClaims struct {
-	jwt.RegisteredClaims
-	//声明自己要放入的信息
-	Uid int64
-	//自己可以随便加，但是不要放敏感数据
-
-	//浏览器标识，用作安全类检查
-	UserAgent string
-}
+//type UserClaims struct {
+//	jwt.RegisteredClaims
+//	//声明自己要放入的信息
+//	Uid int64
+//	//自己可以随便加，但是不要放敏感数据
+//
+//	//浏览器标识，用作安全类检查
+//	UserAgent string
+//}

@@ -21,6 +21,7 @@ type UserRepository interface {
 	FindById(ctx context.Context, userid int64) (domain.User, error)
 	FindByEmail(ctx context.Context, email string) (domain.User, error)
 	Update(ctx context.Context, u domain.User) error
+	//UpdateNonZeroFields(ctx context.Context, user domain.User) error
 }
 type UserRepositoryv1 struct {
 	dao   dao.UserDAO
@@ -60,15 +61,15 @@ func (r *UserRepositoryv1) FindById(ctx context.Context, userid int64) (domain.U
 		}
 		return domain.User{}, err
 	}
-	t := ""
-	if user.Birthday != nil {
-		t = user.Birthday.Format("2006-01-02")
-	}
+	//t := ""
+	//if user.Birthday != nil {
+	//	t = user.Birthday.Format("2006-01-02")
+	//}
 	return domain.User{
 		ID:       user.Id,
 		Email:    user.Email.String,
 		Nickname: user.Nickname,
-		Birthday: t,
+		Birthday: *user.Birthday,
 		AboutMe:  user.AboutMe,
 	}, nil
 
@@ -141,13 +142,13 @@ func (r *UserRepositoryv1) Update(ctx context.Context, u domain.User) error {
 		Nickname: u.Nickname,
 		AboutMe:  u.AboutMe,
 	}
-	if u.Birthday != "" {
-		t, err := time.Parse("2006-01-02", u.Birthday)
-		if err != nil {
-			return err
-		}
-		daouser.Birthday = &t
-	}
+	//if u.Birthday != "" {
+	//	t, err := time.Parse("2006-01-02", u.Birthday)
+	//	if err != nil {
+	//		return err
+	//	}
+	//	daouser.Birthday = &t
+	//}
 	return r.dao.Update(ctx, daouser)
 }
 
@@ -169,3 +170,17 @@ func (r *UserRepositoryv1) DomainToEntity(du domain.User) dao.User {
 		Utime:    time.Now().Unix(),
 	}
 }
+
+//func (r *UserRepositoryv1) UpdateNonZeroFields(ctx context.Context,
+//	user domain.User) error {
+//	// 更新 DB 之后，删除
+//	err := r.dao.UpdateById(ctx, repo.toEntity(user))
+//	if err != nil {
+//		return err
+//	}
+//	// 延迟一秒
+//	time.AfterFunc(time.Second, func() {
+//		_ = r.cache.Del(ctx, user.Id)
+//	})
+//	return r.cache.Del(ctx, user.Id)
+//}

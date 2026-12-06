@@ -24,7 +24,7 @@ func (mc *MiddlewareCors) Build() gin.HandlerFunc {
 		},
 		AllowMethods:     []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
 		AllowHeaders:     []string{"Origin", "Content-Type", "Authorization"},
-		ExposeHeaders:    []string{"Content-Length", "Authorization", "x-jwt-token"},
+		ExposeHeaders:    []string{"Content-Length", "Authorization", "x-jwt-token", "x-refresh-token"},
 		AllowCredentials: true, // 必须和 axios 的 withCredentials 对应
 		MaxAge:           12 * time.Hour,
 	})

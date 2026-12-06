@@ -1,0 +1,44 @@
+syntax = "proto3";
+option go_package = "../grpc";
+
+message User {
+  // protobuf 对前几个字短有性能优化
+  // 编号不能从 0 开始，编号可以不连续
+  //类型 字短名 = 编号
+  int64 id = 1;
+  string name = 2;
+  string avatar = 4;
+  map<string,string> attributes = 6; // 编号能加，但是不能删
+  optional int32 age = 9; // 可选，生成指针类型
+  Address address = 8;
+  repeated string nicknames = 10;  // 生成的是切片
+
+  oneof contacts {
+    string email = 11;
+    string phone = 12;
+  }
+}
+
+message Address {}
+
+// 枚举类型
+enum Gender {
+  UNKNOWN = 0;
+  FEMALE = 1;
+  MALE = 2;
+}
+
+service UserService {
+  rpc GetById(GetByIdReq) returns (GetByIdResp);
+}
+
+message GetByIdReq {
+  int64 id =1;
+  //
+}
+
+message GetByIdResp {
+  int64 id =1;
+  string name = 2;
+  //
+}

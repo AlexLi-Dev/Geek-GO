@@ -1,0 +1,8 @@
+db.mysql:
+  dsn: "webook:123456@tcp(127.0.0.1:13306)/webook?charset=utf8mb4&parseTime=True&loc=Local"
+
+redis:
+  Addr: "127.0.0.1:31679"
+
+mysql:
+  dsn: "asdfasd"

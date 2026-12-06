@@ -20,6 +20,7 @@ type UserServiceInterface interface {
 	FindById(ctx context.Context, userid int64) (domain.User, error)
 	FindByEmail(ctx context.Context, email string) (domain.User, error)
 	FindOrCreate(ctx context.Context, email string) (domain.User, error)
+	//UpdateNonSensitiveInfo(ctx context.Context, user domain.User) error
 }
 
 var _ UserServiceInterface = (*UserService)(nil)
@@ -129,3 +130,9 @@ func (svc *UserService) FindOrCreate(ctx context.Context, email string) (domain.
 	// todo:这里将来可能会有主从延时的问题
 	return svc.repo.FindByEmail(ctx, email)
 }
+
+//func (svc *UserService) UpdateNonSensitiveInfo(ctx context.Context,
+//	user domain.User) error {
+//	// UpdateNicknameAndXXAnd
+//	return svc.repo.UpdateNonZeroFields(ctx, user)
+//}
