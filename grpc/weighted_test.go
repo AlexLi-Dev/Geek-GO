@@ -1,4 +1,6 @@
 // Author: Lutong.li
+
+// 平滑加权轮训算法
 package grpc
 
 import (
