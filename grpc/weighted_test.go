@@ -6,6 +6,7 @@ package grpc
 import (
 	"fmt"
 	"log"
+	"math/rand"
 	"strings"
 	"sync"
 	"testing"
@@ -77,4 +78,18 @@ func TestSmoothWRR(t *testing.T) {
 		target.Invoke()
 		t.Log(fmt.Sprintf("第%d 请求挑选后，node name: %v", i, balancer.dumpNode(nodes)))
 	}
+}
+
+// 加权随机算法
+func (b *Balancer) Randompick(nodes ...*Node) *Node {
+	total := 60
+	//
+	r := rand.Int31n(int32(total))
+	for _, n := range nodes {
+		r -= int32(n.weight)
+		if r <= 0 {
+			return n
+		}
+	}
+	panic("错误")
 }

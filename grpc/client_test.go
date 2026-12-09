@@ -11,7 +11,7 @@ import (
 )
 
 func TestClient(t *testing.T) {
-	conn, err := grpc.Dial("localhost:3344", grpc.WithTransportCredentials(insecure.NewCredentials()))
+	conn, err := grpc.Dial("localhost:8090", grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
 		panic(err)
 	}
